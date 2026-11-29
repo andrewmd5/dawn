@@ -2079,6 +2079,23 @@ static bool start_async_download(const char* url, const char* temp_path, const c
     return true;
 }
 
+// Image cache lives in $XDG_CACHE_HOME/dawn/image-cache (or ~/.cache/dawn/image-cache)
+static bool get_image_cache_dir(char* out, size_t out_size)
+{
+    const char* xdg_cache = getenv("XDG_CACHE_HOME");
+    if (xdg_cache && xdg_cache[0] == '/') {
+        snprintf(out, out_size, "%s/dawn/image-cache", xdg_cache);
+        return true;
+    }
+
+    const char* home = posix_get_home_dir();
+    if (!home)
+        return false;
+
+    snprintf(out, out_size, "%s/.cache/dawn/image-cache", home);
+    return true;
+}
+
 static bool download_url_to_cache(const char* url, char* cached_path, size_t path_size)
 {
     if (!url || !cached_path)
@@ -2087,12 +2104,9 @@ static bool download_url_to_cache(const char* url, char* cached_path, size_t pat
     if (is_failed_url(url))
         return false;
 
-    const char* home = posix_get_home_dir();
-    if (!home)
-        return false;
-
     char cache_dir[512];
-    snprintf(cache_dir, sizeof(cache_dir), "%s/.dawn/image-cache", home);
+    if (!get_image_cache_dir(cache_dir, sizeof(cache_dir)))
+        return false;
     posix_mkdir_p(cache_dir);
 
     char hash_hex[17];
@@ -2148,11 +2162,10 @@ static bool ensure_png_cached(const char* src_path, char* out, size_t out_size)
     }
 
     // Need to convert - get cache directory
-    const char* home = posix_get_home_dir();
-    assert(home && "Failed to get home directory");
-
     char cache_dir[512];
-    snprintf(cache_dir, sizeof(cache_dir), "%s/.dawn/image-cache", home);
+    bool have_cache_dir = get_image_cache_dir(cache_dir, sizeof(cache_dir));
+    (void)have_cache_dir;
+    assert(have_cache_dir && "Failed to get home directory");
     posix_mkdir_p(cache_dir);
 
     // Use absolute path + mtime as cache key
